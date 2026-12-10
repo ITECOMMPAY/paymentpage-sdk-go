@@ -3,7 +3,10 @@ package paymentpage
 import (
 	"net/url"
 	"strconv"
+	"strings"
 )
+
+const semicolon = ";"
 
 // Structure for build payment URL
 type PaymentPage struct {
@@ -30,7 +33,9 @@ func (p *PaymentPage) GetUrl(payment Payment) string {
 
 	query := link.Query()
 
-	for key, value := range payment.GetParams() {
+	params := sanitizeParams(payment.GetParams())
+
+	for key, value := range params {
 		preparedValue := ""
 
 		switch value := value.(type) {
@@ -44,8 +49,8 @@ func (p *PaymentPage) GetUrl(payment Payment) string {
 
 		query.Set(key, preparedValue)
 	}
-	
-	signature := p.signatureHandler.Sign(payment.GetParams())
+
+	signature := p.signatureHandler.Sign(params)
 	query.Set("signature", signature)
 
 	link.RawQuery = query.Encode()
@@ -58,4 +63,20 @@ func NewPaymentPage(signatureHandler SignatureHandler) *PaymentPage {
 	paymentPage := PaymentPage{"https://paymentpage.ecommpay.com/payment", signatureHandler}
 
 	return &paymentPage
+}
+
+func sanitizeParams(params map[string]interface{}) map[string]interface{} {
+	sanitized := make(map[string]interface{}, len(params))
+
+	for k, v := range params {
+		key := strings.ReplaceAll(k, semicolon, "")
+
+		if value, ok := v.(string); ok {
+			v = strings.ReplaceAll(value, semicolon, "")
+		}
+
+		sanitized[key] = v
+	}
+
+	return sanitized
 }
