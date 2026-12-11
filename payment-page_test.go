@@ -42,15 +42,16 @@ func TestPaymentPage(t *testing.T) {
 
 	paymentUrl := paymentPage.GetUrl(*payment)
 	parsedUrl, err := url.Parse(paymentUrl)
-	query, _ := url.ParseQuery(parsedUrl.RawQuery)
 
 	if err != nil {
-		t.Error(
+		t.Fatal(
 			"For", "GetUrl",
 			"expected", "valid URL",
 			"got", paymentUrl,
 		)
 	}
+
+	query, _ := url.ParseQuery(parsedUrl.RawQuery)
 
 	if parsedUrl.Host != comparePaymentHost {
 		t.Error(
@@ -82,5 +83,36 @@ func TestPaymentPage(t *testing.T) {
 			"expected", comparePaymentQuery,
 			"got", realQuery,
 		)
+	}
+}
+
+func TestGetUrlDescriptionWithSemicolon(t *testing.T) {
+	payment := NewPayment(11, "test_payment_id")
+	payment.SetParam("payment_currency", "EUR")
+	payment.SetParam("payment_amount", 1000)
+	payment.SetParam("payment_description", "description;")
+
+	signatureHandler := NewSignatureHandler("qwerty")
+	paymentPage := NewPaymentPage(*signatureHandler)
+	paymentUrl := paymentPage.GetUrl(*payment)
+	parsedURL, err := url.Parse(paymentUrl)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	params := parsedURL.Query()
+
+	expectedDescription := "description"
+	actualDescription := params.Get("payment_description")
+
+	if actualDescription != expectedDescription {
+		t.Errorf("incorrect payment_description: expected %s, got %s", expectedDescription, actualDescription)
+	}
+
+	expectedSignature := "ggS3U1fe5yv4nJD26sHMUc1gvSV0Q2i1h3jjAultoWUvVWHQEGE+Au0QbJ7QIExEjxukEwFiHupEAY2zvWVnJg=="
+	actualSignature := params.Get("signature")
+
+	if actualSignature != expectedSignature {
+		t.Errorf("incorrect signature: expected %s, got %s", expectedSignature, actualSignature)
 	}
 }
